@@ -1,0 +1,167 @@
+@page "/dashboard"
+@rendermode InteractiveServer
+@inject UserSessionService Session
+@inject LearningService LearningService
+@using BlazorApp3.Services
+@inject NavigationManager Nav
+@inject HttpClient Http
+@using BlazorApp3.Components.Layout
+@layout MainLayout
+@using Microsoft.AspNetCore.Components.Forms
+
+<link href="css/dashboard.css" rel="stylesheet" />
+
+<h2>📊 Dashboard</h2>
+
+@if (!Session.IsLoggedIn)
+{
+    <div class="alert warning">
+        Please <a href="/login">login</a> to view your dashboard.
+    </div>
+}
+else
+{
+    <div class="dashboard-grid">
+        <div class="card">
+            <h4>Today's Learning</h4>
+            <p><strong>@todayMinutes</strong> min</p>
+            <div class="progress-bar"><div class="progress" style="width:@todayPercent%"></div></div>
+            <p class="small">Goal: 60 minutes</p>
+        </div>
+        <div class="card">
+            <h4>Weekly Progress</h4>
+            <p><strong>@weekCount</strong>/7</p>
+            <div class="progress-bar"><div class="progress" style="width:@weeklyPercent%"></div></div>
+            <p class="small">@weekMinutes minutes this week</p>
+        </div>
+        <div class="card">
+            <h4>Current Streak</h4>
+            <p class="streak">@streakDays</p>
+            <p class="small">days in a row</p>
+        </div>
+        <div class="card">
+            <h4>Total Sessions</h4>
+            <p><strong>@totalSessions</strong></p>
+            <p class="small">learning sessions</p>
+        </div>
+    </div>
+
+    <div class="row-cards">
+        <div class="card wide">
+            <h4>📈 Top Learning Topics</h4>
+            @if (topTopics.Any())
+            {
+                <ul>
+                    @foreach (var topic in topTopics)
+                    {
+                        <li>@topic</li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <p>No data yet. Start learning!</p>
+            }
+        </div>
+
+        <div class="card wide">
+            <h4>🎯 Learning Mood</h4>
+            @if (topMood != null)
+            {
+                <p>Most frequent mood: <strong>@topMood</strong></p>
+            }
+            else
+            {
+                <p>No mood data yet.</p>
+            }
+        </div>
+    </div>
+
+    <div class="card full">
+        <h4>📅 Recent Learning Sessions</h4>
+        @if (recentSessions.Any())
+        {
+            <ul>
+                @foreach (var s in recentSessions)
+                {
+                    <li>@s.Date.ToString("dd MMM") - @s.Topic (@s.DurationMinutes min)</li>
+                }
+            </ul>
+        }
+        else
+        {
+            <p>No learning sessions yet. Start by recording your first session!</p>
+        }
+    </div>
+}
+
+
+@code {
+    private int todayMinutes = 0;
+    private int weekMinutes = 0;
+    private int weekCount = 0;
+    private int totalSessions = 0;
+    private int streakDays = 0;
+    private string? topMood;
+    private List<string> topTopics = new();
+    private List<LearningEntry> recentSessions = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Session.IsLoggedIn) return;
+
+        var entries = await LearningService.GetEntriesForUserAsync(Session.CurrentUsername!);
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var weekStart = today.AddDays(-(int)today.DayOfWeek);
+        var weekEnd = weekStart.AddDays(6);
+
+        todayMinutes = entries
+            .Where(e => e.Date == today)
+            .Sum(e => e.DurationMinutes);
+
+        weekMinutes = entries
+            .Where(e => e.Date >= weekStart && e.Date <= weekEnd)
+            .Sum(e => e.DurationMinutes);
+
+        weekCount = entries
+            .Where(e => e.Date >= weekStart && e.Date <= weekEnd)
+            .Select(e => e.Date)
+            .Distinct()
+            .Count();
+
+        totalSessions = entries.Count;
+
+        // Calculate current streak
+        streakDays = 0;
+        var dayCursor = today;
+        while (entries.Any(e => e.Date == dayCursor))
+        {
+            streakDays++;
+            dayCursor = dayCursor.AddDays(-1);
+        }
+
+        // Top topics
+        topTopics = entries
+            .GroupBy(e => e.Topic)
+            .OrderByDescending(g => g.Count())
+            .Take(3)
+            .Select(g => g.Key)
+            .ToList();
+
+        // Top mood
+        topMood = entries
+            .GroupBy(e => e.Mood)
+            .OrderByDescending(g => g.Count())
+            .Select(g => g.Key)
+            .FirstOrDefault();
+
+        // Recent sessions
+        recentSessions = entries
+            .OrderByDescending(e => e.Date)
+            .Take(5)
+            .ToList();
+    }
+
+    private int todayPercent => Math.Min(100, todayMinutes * 100 / 60);
+    private int weeklyPercent => Math.Min(100, weekMinutes * 100 / (60 * 7));
+}

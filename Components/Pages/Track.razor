@@ -1,0 +1,169 @@
+@page "/track"
+@rendermode InteractiveServer
+@inject UserSessionService Session
+@inject LearningService LearningService
+@using BlazorApp3.Services
+@inject NavigationManager Nav
+@inject HttpClient Http
+@using BlazorApp3.Components.Layout
+@layout MainLayout
+@using Microsoft.AspNetCore.Components.Forms
+@using BlazorApp3.Models
+
+<h3 class="text-2xl font-semibold mb-4">📝 Record Learning Session</h3>
+
+@if (!Session.IsLoggedIn)
+{
+    <div class="alert warning">
+        Please <a href="/">login</a> to track your learning.
+    </div>
+}
+else
+{
+    <EditForm Model="@entry" OnValidSubmit="SaveEntry">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Date -->
+            <div>
+                <label class="font-semibold">Date</label>
+                <InputDate Value="entry.Date"
+           ValueChanged="@((DateOnly newDate) => OnDateChanged(newDate))"
+           ValueExpression="@(() => entry.Date)"
+           class="input w-full" />
+
+            </div>
+
+            <!-- Topic -->
+            <div>
+                <label class="font-semibold">Topic</label>
+                <InputText @bind-Value="entry.Topic" class="input w-full" />
+            </div>
+
+            <!-- Duration -->
+            <div>
+                <label class="font-semibold">Duration (minutes)</label>
+                <InputNumber @bind-Value="entry.DurationMinutes" class="input w-full" />
+            </div>
+
+            <!-- Mood -->
+            <div>
+                <label class="font-semibold">Mood</label>
+                <InputSelect @bind-Value="entry.Mood" class="input w-full">
+                    <option value="">Select Mood</option>
+                    <option>😊 Happy</option>
+                    <option>😐 Neutral</option>
+                    <option>😔 Sad</option>
+                </InputSelect>
+            </div>
+
+            <!-- Tags -->
+            <div class="col-span-1 md:col-span-2">
+                <label class="font-semibold">Tags</label>
+                @foreach (var tag in entry.EditableTags)
+                {
+                    <InputText @bind-Value="tag.Value" class="input w-full mb-2" />
+                }
+                <button type="button" @onclick="AddTag" class="btn btn-sm btn-outline-primary">+ Add Tag</button>
+            </div>
+
+            <!-- Notes -->
+            <div class="col-span-1 md:col-span-2">
+                <label class="font-semibold">Notes</label>
+                @foreach (var note in entry.EditableNotes)
+                {
+                    <InputTextArea @bind-Value="note.Value" class="input w-full mb-2" rows="2" />
+                }
+                <button type="button" @onclick="AddNote" class="btn btn-sm btn-outline-primary">+ Add Note</button>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary mt-4">Save Session</button>
+
+        @if (!string.IsNullOrEmpty(successMessage))
+        {
+            <div class="mt-4 text-green-600 font-semibold">@successMessage</div>
+        }
+    </EditForm>
+}
+
+@code {
+    private LearningEntry entry = new();
+    private string? successMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Session.IsLoggedIn)
+            return;
+
+        entry.Username = Session.CurrentUsername!;
+        entry.Date = DateOnly.FromDateTime(DateTime.Today);
+
+        await LoadEntryForDate(entry.Date);
+    }
+
+    private async Task OnDateChanged(DateOnly newDate)
+    {
+        entry.Date = newDate;
+        successMessage = null;
+        await LoadEntryForDate(newDate);
+        StateHasChanged();
+    }
+
+    private async Task LoadEntryForDate(DateOnly date)
+    {
+        if (string.IsNullOrEmpty(Session.CurrentUsername))
+            return;
+
+        var userEntries = await LearningService.GetEntriesForUserAsync(Session.CurrentUsername);
+        var selectedEntry = userEntries.FirstOrDefault(e => e.Date == date);
+
+        if (selectedEntry != null)
+        {
+            // Update fields without reassigning the entry object
+            entry.Topic = selectedEntry.Topic;
+            entry.DurationMinutes = selectedEntry.DurationMinutes;
+            entry.Mood = selectedEntry.Mood;
+            entry.Tags = selectedEntry.Tags;
+            entry.Notes = selectedEntry.Notes;
+
+            entry.EditableNotes = selectedEntry.Notes?
+                .Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(n => new EditableFieldModel { Value = n.Trim() })
+                .ToList() ?? new List<EditableFieldModel>();
+
+            entry.EditableTags = selectedEntry.Tags?
+                .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(t => new EditableFieldModel { Value = t.Trim() })
+                .ToList() ?? new List<EditableFieldModel>();
+        }
+        else
+        {
+            entry.Topic = "";
+            entry.DurationMinutes = 0;
+            entry.Mood = "";
+            entry.Tags = "";
+            entry.Notes = "";
+            entry.EditableNotes = new List<EditableFieldModel> { new() };
+            entry.EditableTags = new List<EditableFieldModel> { new() };
+        }
+    }
+
+    private async Task SaveEntry()
+    {
+        entry.Notes = string.Join("\n", entry.EditableNotes
+            .Select(n => n.Value).Where(v => !string.IsNullOrWhiteSpace(v)));
+
+        entry.Tags = string.Join(", ", entry.EditableTags
+            .Select(t => t.Value).Where(v => !string.IsNullOrWhiteSpace(v)));
+
+        entry.Username = Session.CurrentUsername!;
+
+        await LearningService.SaveEntryAsync(entry);
+        successMessage = "Entry saved successfully!";
+    }
+
+    private void AddNote() => entry.EditableNotes.Add(new EditableFieldModel());
+    private void AddTag() => entry.EditableTags.Add(new EditableFieldModel());
+}

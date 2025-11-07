@@ -1,0 +1,45 @@
+.dashboard-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.card {
+    background: white;
+    padding: 1.2rem;
+    border-radius: 12px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+    flex: 1 1 200px;
+}
+
+.card h4 {
+    margin-bottom: 0.3rem;
+}
+
+.card.wide {
+    flex: 1 1 48%;
+}
+
+.card.full {
+    flex: 1 1 100%;
+    margin-top: 1rem;
+}
+
+.progress-bar {
+    background: #eee;
+    border-radius: 8px;
+    overflow: hidden;
+    height: 8px;
+    margin: 0.3rem 0;
+}
+
+.progress {
+    background: #7b2cbf;
+    height: 100%;
+}
+
+.streak {
+    font-size: 1.5rem;
+    color: green;
+}

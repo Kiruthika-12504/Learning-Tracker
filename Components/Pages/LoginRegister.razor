@@ -1,0 +1,196 @@
+@page "/"
+@inject HttpClient Http
+@inject NavigationManager Nav
+@inject UserSessionService Session
+@using BlazorApp3.Services
+@using BlazorApp3.Models
+@rendermode InteractiveServer
+@using System.Text.Json
+@using System.Net
+
+<link href="css/loginregister.css" rel="stylesheet" />
+
+<div class="container @(isSignUp ? "right-panel-active" : "")" id="container">
+    <!-- Sign Up Form -->
+<div class="form-container sign-up-container">
+    <EditForm Model="@newUser" OnValidSubmit="Register" class="form">
+        <h2>Create Account</h2>
+        <InputText @bind-Value="newUser.Username" class="input" placeholder="Username" />
+        <InputText @bind-Value="newUser.Password" class="input" placeholder="Password" type="password" />
+        <button type="submit" class="btn @(isSignUp ? "signup-btn" : "signin-btn")">Sign Up</button>
+        <p class="msg">@signupMessage</p>
+    </EditForm>
+</div>
+
+<!-- Sign In Form -->
+<div class="form-container sign-in-container">
+    <EditForm Model="@loginUser" OnValidSubmit="Login" class="form">
+        <h2>Sign In</h2>
+        <InputText @bind-Value="loginUser.Username" class="input" placeholder="Username" />
+        <InputText @bind-Value="loginUser.Password" class="input" placeholder="Password" type="password" />
+        <button type="submit" class="btn @(isSignUp ? "signup-btn" : "signin-btn")">Log In</button>
+        <p class="msg">@loginMessage</p>
+    </EditForm>
+</div>
+
+<!-- Image here -->
+<div class="center-image @(isSignUp ? "shift-right" : "shift-left")">
+    <img src="@GetCenterImage()" alt="Center Image" />
+</div>
+
+
+    <!-- Overlay Panels -->
+    <div class="overlay-container">
+        <div class="overlay">
+            <div class="overlay-panel overlay-left">
+                <h1>Welcome Back!</h1>
+                <p>Already registered?</p>
+                <button class="ghost" @onclick="SwitchToSignIn">Sign In</button>
+            </div>
+            <div class="overlay-panel overlay-right">
+                <h1>Hello!</h1>
+                <p>Don't have an account?</p>
+                <button class="ghost" @onclick="SwitchToSignUp">Sign Up</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private User newUser = new();
+    private User loginUser = new();
+    private bool isSignUp = false;
+    private string signupMessage;
+    private string loginMessage;
+
+    private async Task Register()
+{
+    try
+    {
+        var response = await Http.PostAsJsonAsync("http://localhost:5260/api/auth/register", newUser);
+
+        if (response.IsSuccessStatusCode)
+        {
+            signupMessage = "🎉 Registered successfully! Please sign in.";
+            isSignUp = false; // Switch to sign-in panel
+        }
+        else if (response.StatusCode == HttpStatusCode.BadRequest)
+        {
+            var errorJson = await response.Content.ReadAsStringAsync();
+            signupMessage = ExtractValidationErrors(errorJson) 
+                            ?? "Invalid input. Please follow the rules.";
+        }
+        else if (response.StatusCode == HttpStatusCode.Conflict)
+        {
+            signupMessage = "Username already exists. Try a different one.";
+        }
+        else
+        {
+            signupMessage = "Something went wrong. Please try again later.";
+        }
+    }
+    catch (HttpRequestException)
+    {
+        signupMessage = "Server unreachable. Check your network or try again.";
+    }
+    catch (Exception)
+    {
+        signupMessage = "Unexpected error occurred during registration.";
+    }
+}
+
+
+
+    private async Task Login()
+{
+    try
+    {
+        var response = await Http.PostAsJsonAsync("http://localhost:5260/api/auth/login", loginUser);
+
+        if (response.IsSuccessStatusCode)
+        {
+            Session.SetUser(loginUser.Username);
+            loginMessage = "✅ Login successful!";
+            Nav.NavigateTo("/dashboard");
+        }
+        else if (response.StatusCode == HttpStatusCode.BadRequest)
+        {
+            var errorJson = await response.Content.ReadAsStringAsync();
+            loginMessage = ExtractValidationErrors(errorJson) 
+                           ?? "Please fill both username and password.";
+        }
+        else if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            loginMessage = "❌ Invalid username or password.";
+        }
+        else
+        {
+            loginMessage = "Login failed. Please try again.";
+        }
+    }
+    catch (HttpRequestException)
+    {
+        loginMessage = "Cannot connect to the server. Try again later.";
+    }
+    catch (Exception)
+    {
+        loginMessage = "Unexpected error occurred during login.";
+    }
+}
+
+private string? ExtractValidationErrors(string json)
+{
+    try
+    {
+        var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.TryGetProperty("errors", out var errorsElement))
+        {
+            var messages = new List<string>();
+            foreach (var property in errorsElement.EnumerateObject())
+            {
+                foreach (var message in property.Value.EnumerateArray())
+                {
+                    messages.Add(message.GetString());
+                }
+            }
+
+            // Smart user-friendly compression
+            if (messages.Count > 2 && messages.Any(m => m.Contains("required")) &&
+                                     messages.Any(m => m.Contains("minimum length")))
+            {
+                return "Username and Password are required (min 4 and 6 characters respectively).";
+            }
+
+            return string.Join(" ", messages);
+        }
+    }
+    catch
+    {
+        // ignore parse errors
+    }
+
+    return null;
+}
+
+private void SwitchToSignIn()
+{
+    isSignUp = false;
+    signupMessage = string.Empty;
+    loginMessage = string.Empty;
+    loginUser = new(); // Optional: clear login form
+}
+
+private void SwitchToSignUp()
+{
+    isSignUp = true;
+    signupMessage = string.Empty;
+    loginMessage = string.Empty;
+    newUser = new(); // Optional: clear register form
+}
+
+private string GetCenterImage()
+{
+    return isSignUp ? "images/signup.png" : "images/signin.png";
+}
+
+}

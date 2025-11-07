@@ -1,0 +1,12 @@
+<!-- Components/Shared/EditableField.razor -->
+<div class="mb-2">
+    <label class="form-label fw-semibold">@Label</label>
+    <input type="text" class="form-control" placeholder="@Placeholder"
+           @bind="@Value" />
+</div>
+
+@code {
+    [Parameter] public string Label { get; set; } = string.Empty;
+    [Parameter] public string Placeholder { get; set; } = string.Empty;
+    [Parameter] public string Value { get; set; } = string.Empty;
+}

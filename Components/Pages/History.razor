@@ -1,0 +1,92 @@
+﻿@page "/history"
+@rendermode InteractiveServer
+@inject UserSessionService Session
+@inject LearningService LearningService
+@using BlazorApp3.Services
+@inject NavigationManager Nav
+@inject HttpClient Http
+@using BlazorApp3.Components.Layout
+@layout MainLayout
+@using Microsoft.AspNetCore.Components.Forms
+
+<style>
+    .spaced-note {
+    margin-bottom: 1.5rem;
+}
+
+</style>
+<h3 class="mb-4">📚 Your Learning History</h3>
+
+@if (!Session.IsLoggedIn)
+{
+    <div class="alert alert-warning">
+        Please <a href="/" class="alert-link">login</a> to view your history.
+    </div>
+}
+else if (entries == null)
+{
+    <p>Loading...</p>
+}
+else if (!entries.Any())
+{
+    <div class="alert alert-info">No learning entries found yet.</div>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-md-2 g-4">
+        @foreach (var item in entries.OrderByDescending(e => e.Date))
+        {
+            <div class="col">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body">
+                        <h5 class="card-title mb-1">@item.Topic</h5>
+                        <p class="text-muted mb-2">@item.Date.ToString("MMMM dd, yyyy") | ⏱️ @item.DurationMinutes min</p>
+                        <div class="card-text">
+  <ul class="mb-2 ps-4">
+    @foreach (var note in item.Notes.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+    {
+        <li class="spaced-note">@note.Trim()</li>
+    }
+</ul>
+</div>
+
+                        @if (!string.IsNullOrWhiteSpace(item.Tags))
+                        {
+                            <p><strong>📌 Tags:</strong> <span class="badge bg-secondary">@item.Tags</span></p>
+                        }
+
+                        @if (!string.IsNullOrWhiteSpace(item.Mood))
+                        {
+                            <p><strong>😊 Mood:</strong> @item.Mood</p>
+                        }
+
+                        @if (!string.IsNullOrWhiteSpace(item.LearningType))
+                        {
+                            <p><strong>📖 Type:</strong> @item.LearningType</p>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private List<LearningEntry>? entries;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Session.IsLoggedIn)
+            return;
+
+        var username = Session.CurrentUsername!;
+        try
+        {
+            entries = await Http.GetFromJsonAsync<List<LearningEntry>>($"api/learning/{username}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Error fetching history: " + ex.Message);
+        }
+    }
+}

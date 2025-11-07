@@ -1,0 +1,40 @@
+@page "/login"
+@inject HttpClient Http
+@inject NavigationManager Nav
+@inject UserSessionService Session
+@using BlazorApp3.Services
+@using BlazorApp3.Models
+@rendermode InteractiveServer
+
+<h3>Login</h3>
+
+<EditForm Model="@user" OnValidSubmit="Logins" FormName="LoginForm">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+    <InputText @bind-Value="user.Username" placeholder="Username" />
+    <InputText @bind-Value="user.Password" placeholder="Password" type="password" />
+    <button type="submit">Login</button>
+</EditForm>
+
+<p>@message</p>
+
+@code {
+    private User user = new();
+    private string message;
+
+    private async Task Logins()
+    {
+        var response = await Http.PostAsJsonAsync("http://localhost:5260/api/auth/login", user);
+
+        if (response.IsSuccessStatusCode)
+        {
+            Session.SetUser(user.Username); // ✅ Store username in session
+            message = "Login successful!";
+            Nav.NavigateTo("/track");       // ✅ Redirect after login
+        }
+        else
+        {
+            message = await response.Content.ReadAsStringAsync();
+        }
+    }
+}

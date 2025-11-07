@@ -1,0 +1,64 @@
+﻿@inherits LayoutComponentBase
+@inject NavigationManager Nav
+
+<div class="main-layout">
+    <header>
+        <nav class="tv-navbar">
+            <a href="/dashboard" class="@IsActive("/dashboard")">📊 Dashboard</a>
+            <a href="/track" class="@IsActive("/track")">➕ Add Session</a>
+            <a href="/history" class="@IsActive("/history")">📜 History</a>
+            <div class="highlight"></div>
+        </nav>
+    </header>
+
+    <main>
+        <article class="content px-4">
+            @Body
+        </article>
+    </main>
+</div>
+
+@code {
+    private string IsActive(string href) =>
+        Nav.Uri.Contains(href, StringComparison.OrdinalIgnoreCase) ? "active" : "";
+}
+
+<style>
+    .tv-navbar {
+    display: flex;
+    justify-content: center;
+    position: relative;
+    gap: 2rem;
+    background: #fff;
+    padding: 1.2rem 2rem;
+    border-radius: 16px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+    font-family: 'Segoe UI', sans-serif;
+    font-weight: 500;
+    margin-bottom: 2rem;
+}
+
+.tv-navbar a {
+    position: relative;
+    padding: 0.6rem 1.2rem;
+    border-radius: 12px;
+    text-decoration: none;
+    color: #444;
+    transition: all 0.3s ease;
+    z-index: 1;
+}
+
+.tv-navbar a.active::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 100%;
+    width: 100%;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #6c4ed3, #8e7bff);
+    z-index: -1;
+    transition: all 0.3s ease;
+}
+
+</style>

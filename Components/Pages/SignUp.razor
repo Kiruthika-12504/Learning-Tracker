@@ -1,0 +1,54 @@
+@page "/sign"
+@inject HttpClient Http
+@inject NavigationManager Navigation
+@rendermode InteractiveServer
+@using BlazorApp3.Models
+
+
+<h3>Signup</h3>
+
+<EditForm Model="@newuser" OnValidSubmit="Register" FormName="signupForm-unique">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div>
+        <label>Username:</label>
+        <InputText @bind-Value="newuser.Username" placeholder="Username" />
+    </div>
+    <div>
+        <label>Password:</label>
+        <InputText @bind-Value="newuser.Password" placeholder="Password" type="password" />
+    </div>
+
+    <button type="submit">Register</button>
+</EditForm>
+
+<p>@message</p>
+
+<!-- ✅ Login button below the form -->
+<button @onclick="GoToLogin">Already have an account? Login</button>
+
+@code {
+    private User newuser = new();
+    private string message;
+
+private async Task Register()
+    {
+        try
+        {
+            var response = await Http.PostAsJsonAsync("http://localhost:5260/api/auth/register", newuser);
+            @* var response = await Http.PostAsJsonAsync("api/auth/register", newuser); *@
+
+            message = response.IsSuccessStatusCode ? "Registered!" : await response.Content.ReadAsStringAsync();
+        }
+        catch (Exception ex)
+        {
+            message = $"Error: {ex.Message}";
+        }
+    }
+
+    private void GoToLogin()
+    {
+        Navigation.NavigateTo("/login");
+    }
+}
